@@ -1,0 +1,23 @@
+{
+  "pay_actions": {
+    "Pend": [
+      "B0100",
+      "B0101",
+      "B0102",
+      "B0003",
+      "B0094"
+    ],
+    "Deny": [
+      "U0190"
+    ],
+    "Pay": [],
+    "Informational": []
+  },
+  "rules": [
+    "If a ticket specifies an action from 'pay_actions' keys ('Pend', 'Deny', 'Pay', 'Informational'), map it to Payaction.",
+    "If a ticket specifies a code nested under 'Pend' (e.g. B0100, B0101, B0102, B0003, B0094), map Payaction='Pend' and Adjreason to that code.",
+    "If a ticket specifies a code nested under 'Deny' (e.g. U0190), map Payaction='Deny' and Adjreason to that code.",
+    "If neither PayAction nor AdjReason is explicitly stated, KEEP THEM NULL. NEVER default to 'Deny', 'U0190', 'Pend', or 'B0100'.",
+    "NEVER map Pay Actions or Adjustment Reason Codes to BDID, Determinant_Name, or Procedure Codes."
+  ]
+}

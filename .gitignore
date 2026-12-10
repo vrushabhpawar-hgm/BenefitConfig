@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+*.env
+data/
+attachments/
+scratch/
+updated_grids/
+_local_queues/
+*.xlsx
+*.pdf
+*.docx

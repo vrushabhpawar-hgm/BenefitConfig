@@ -1,0 +1,23 @@
+{
+  "EDIT_PLAN": {
+    "BENEFIT_GRID": {},
+    "BENEFIT_LIST": {},
+    "BENEFIT_INDEX_ITEM": {
+      "context": ["Plan_Code", "Plan_Name", "Network", "Determinant", "Benefit_Grouping", "Rider"],
+      "calculation_actions": ["Is_In_LifeTime_Max", "LifeTime_Max_Amount", "Is_In_Benefit_Year_Max", "Benefit_Year_Max_Amount", "Is_Deductible", "Deductible_Amount", "Is_OutOfPocket", "Out_Of_Pocket_Amount", "Is_Include_Spouse", "Is_Include_Dependent", "Is_Copay_Stacking", "Is_Coinsurance_Stacking", "Is_Benefit_Priority"],
+      "share_actions": ["Plan_Code", "Plan_Name", "Network", "Determinant", "Benefit_Grouping", "Rider", "Effective_Date", "Terminated_Date", "AuthRequired", "Auth_Det", "Auth_Amount", "Status", "Encounter_Capture"],
+      "share_and_cost": ["ShareType", "Amount", "MemberResp", "Order", "MemberResp_Percent", "Sequence", "QuantityType", "QuantityLimit", "QuantityBase", "Qualifier_1", "Qualifier_2"],
+      "authorization_actions": ["DOSPlus", "DOSMinus", "Limit_Auth_Sys_Order", "IsInpatient_Required", "IsInpatient_Auth_Sys_Order", "IsInpatient_Auth_Override_Allow"],
+      "coverage_actions": ["ClaimFormType", "Effective_Date", "Terminated_Date"],
+      "limits": ["Limit_Type", "Period_Type", "Operator", "From", "To", "PrimaryLimitValue", "PrimaryLimitType", "PrimaryLimitValuePerValue", "PrimaryLimitValuePerLimitType", "SecondaryLimitValue", "SecondaryLimitType", "SecondaryLimitValuePerValue", "SecondaryLimitValuePerLimitType", "Limit_Condition", "Age_Gender_Condition_Type", "Is_Condition_Group"],
+      "external_capture": ["Is_ExternalBenCapture_BenYearMax", "Is_ExternalBenCapture_Deductible", "Is_ExternalBenCapture_LifeTimeMax", "Is_ExternalBenCapture_OOP", "Is_ExternalBenCapture_Amount"],
+      "benefit_actions": ["Benefit_Payactions", "Benefit_Adjreason", "Limit_Payactions", "Limit_Adjreason"],
+      "out_of_system": ["Visit_Capture_Grouped_Networks", "Visit_Capture_Grouped_Determinants"],
+      "referral_actions": ["Is_Ref_Required", "Ref_Det", "Ref_Amount", "IsReferral"]
+    }
+  },
+  "EDIT_DETERMINANT": {},
+  "NEW_DETERMINANT": {},
+  "ADD_CONTRACT": {},
+  "EDIT_CONTRACT": {}
+}

@@ -1,0 +1,59 @@
+{
+  "NEW_DETERMINANT": {
+    "type": "intent",
+    "required_fields": ["Determinant", "Type"],
+    "sub_targets": {
+      "ADD_GROUP": {
+        "type": "sub_target",
+        "required_fields": ["Source_Table", "Subsource", "Values"]
+      }
+    }
+  },
+  "EDIT_DETERMINANT": {
+    "type": "intent",
+    "required_fields": ["Determinant", "Type"],
+    "sub_targets": {
+      "EDIT_GROUP": {
+        "type": "sub_target",
+        "required_fields": ["Group", "Source_Table", "Subsource", "Values"]
+      },
+      "ADD_GROUP": {
+        "type": "sub_target",
+        "required_fields": ["Source_Table", "Subsource", "Values"]
+      }
+    }
+  },
+  "EDIT_PLAN": {
+    "type": "intent",
+    "required_fields": [],
+    "sub_targets": {
+      "BENEFIT_GRID": {
+        "type": "sub_target",
+        "required_fields": ["PBP_Section", "New_BD_ID"]
+      },
+      "BENEFIT_INDEX_ITEM": {
+        "type": "sub_target",
+        "required_fields": ["Determinant", "Plan_Code"]
+      },
+      "BENEFIT_LIST": {
+        "type": "sub_target",
+        "required_fields": ["Year"]
+      }
+    }
+  },
+  "ADD_CONTRACT": {
+    "type": "intent",
+    "required_fields": ["Contract_ID"],
+    "sub_targets": {}
+  },
+  "EDIT_CONTRACT": {
+    "type": "intent",
+    "required_fields": ["Contract_ID"],
+    "sub_targets": {
+      "CONTRACT_EXCEPTION": {
+        "type": "sub_target",
+        "required_fields": ["Exception_Type", "Exception_Name"]
+      }
+    }
+  }
+}

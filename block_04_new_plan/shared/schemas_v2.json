@@ -1,0 +1,1437 @@
+{
+  "BENEFIT_GRID": {
+    "schema_object": "BenefitGrid",
+    "description": "Extract Benefit Grid configuration changes at the plan level.",
+    "prompt_instructions": [
+      "REMOVAL REQUEST RULE: ONLY set Auth_Required='No' if the ticket text EXPLICITLY states 'remove authorization' or similar. Do NOT guess or hallucinate.",
+      "DETERMINANT LIST SUPPORT: If multiple BDIDs are listed for an action, extract ALL listed target BDIDs into 'Determinant' as an array of strings.",
+      "BDID TARGETING: Either 'Determinant' or 'New_BD_ID' present is fine. 'Determinant' is where the target BDIDs being updated go. 'New_BD_ID' (which is ALWAYS in SNAKE_CASE) is used strictly when a BDID is being renamed. Prefer extracting the BDID; if a BDID is not provided, search for and extract the determinant name into 'Determinant_Name'.",
+      "NETWORK SPECIFICITY: If the ticket specifies 'for PAR only', set Network='PAR' or place AuthRequired='No' inside per_network_overrides under 'PAR'.",
+      "NO INVENTED DATES: Do NOT output default end dates like '9999-12-31' or '12/31/9999'. Leave Terminated_Date=null if omitted in text.",
+      "NO FIELD VALUE COMMENTARY: Field values MUST contain clean data only. Never append text like 'from ticket' or 'PBP Section X' into field values.",
+      "YEAR: Extract plan year (e.g. '2026') into Effective_Date as YYYY-01-01 when year-level scope is requested.",
+      "PLAN NAME & CODE: 'IRA Codes' is NEVER a Plan Name or Plan Code. Leave Plan_Code and Plan_Name null if missing.",
+      "CRITICAL DATE FORMAT: Format all dates strictly as YYYY-MM-DD.",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "PBP_Section",
+        "column": "PBP Section",
+        "description": "The exact PBP number where this benefit configuration is documented on the PBP."
+      },
+      {
+        "name": "New_BD_ID",
+        "column": "NEW BD ID",
+        "description": "The benefit determinant ID (BDID) as it will appear on the claim."
+      },
+      {
+        "name": "Determinant_Name",
+        "column": "Determinant Name",
+        "description": "Full descriptive name of the benefit ID/determinant."
+      },
+      {
+        "name": "Applies_To_Plan_Deductible",
+        "column": "Applies to Plan Deductible",
+        "description": "Yes/No: whether this coinsurance/copay applies to the plan-level deductible. LEAVE NULL IF NOT EXPLICITLY STATED."
+      },
+      {
+        "name": "Applies_To_Plan_MOOP",
+        "column": "Applies to Plan MOOP",
+        "description": "Yes/No: whether this coinsurance/copay applies to the plan-level Maximum Out of Pocket (MOOP). LEAVE NULL IF NOT EXPLICITLY STATED."
+      },
+      {
+        "name": "Plan_Code",
+        "column": "Plan Code",
+        "description": "CRITICAL: If a Plan Code is not explicitly given, KEEP IT EMPTY. DO NOT substitute BDIDs or Determinants into the Plan_Code field."
+      },
+      {
+        "name": "Plan_Name",
+        "column": "Plan Name",
+        "description": "Human-readable name of the benefit plan."
+      },
+      {
+        "name": "Network",
+        "column": "Network",
+        "description": "Network scope this row applies to, e.g. PAR or NONPAR."
+      },
+      {
+        "name": "Determinant",
+        "column": "Determinant",
+        "description": "The Benefit Determinant(s) / BDID(s) this row is tied to. Output as a string or an array of strings if multiple BDIDs are listed."
+      },
+      {
+        "name": "Benefit_Grouping",
+        "column": "Benefit Grouping",
+        "description": "The benefit category/grouping this item belongs to. CRITICAL: ONLY extract if the ticket explicitly states the grouping name word-for-word. DO NOT infer or derive this from BDID names, therapy abbreviations (OT, PT, ST), or any other context. If not stated verbatim in the ticket, OMIT this field entirely."
+      },
+      {
+        "name": "Rider",
+        "column": "Rider",
+        "description": "The plan rider (supplemental benefit add-on) this row applies to."
+      },
+      {
+        "name": "Is_In_LifeTime_Max",
+        "column": "Is In LifeTime Max",
+        "description": "Yes/No flag: whether this benefit counts toward the lifetime maximum."
+      },
+      {
+        "name": "LifeTime_Max_Amount",
+        "column": "LifeTime Max Amount",
+        "description": "Dollar amount of the lifetime maximum benefit cap."
+      },
+      {
+        "name": "Is_In_Benefit_Year_Max",
+        "column": "Is In Benefit Year Max",
+        "description": "Yes/No flag: whether this benefit counts toward the benefit-year maximum."
+      },
+      {
+        "name": "Benefit_Year_Max_Amount",
+        "column": "Benefit Year Max Amount",
+        "description": "Dollar amount of the benefit-year maximum cap."
+      },
+      {
+        "name": "Is_Deductible",
+        "column": "Is Deductible",
+        "description": "Yes/No flag: whether this benefit is subject to a deductible."
+      },
+      {
+        "name": "Deductible_Amount",
+        "column": "Deductible Amount",
+        "description": "Dollar amount of the deductible that applies."
+      },
+      {
+        "name": "Is_OutOfPocket",
+        "column": "Is OutOfPocket",
+        "description": "Yes/No flag: whether this benefit counts toward the out-of-pocket maximum."
+      },
+      {
+        "name": "Out_Of_Pocket_Amount",
+        "column": "Out Of Pocket Amount",
+        "description": "Dollar amount of the out-of-pocket maximum."
+      },
+      {
+        "name": "Is_Include_Spouse",
+        "column": "Is Include Spouse",
+        "description": "Yes/No flag: whether spouse is included/covered under this benefit."
+      },
+      {
+        "name": "Is_Include_Dependent",
+        "column": "Is Include Dependent",
+        "description": "Yes/No flag: whether dependents are included/covered."
+      },
+      {
+        "name": "Is_Copay_Stacking",
+        "column": "Is Copay Stacking",
+        "description": "Yes/No flag: whether multiple copays can stack/accumulate."
+      },
+      {
+        "name": "Is_Coinsurance_Stacking",
+        "column": "Is Coinsurance Stacking",
+        "description": "Yes/No flag: whether coinsurance amounts can stack."
+      },
+      {
+        "name": "Order",
+        "column": "Order",
+        "description": "Numeric processing/display order of this benefit row."
+      },
+      {
+        "name": "ShareType",
+        "column": "ShareType",
+        "description": "Member cost-share mechanism (Copayment or Coinsurance)."
+      },
+      {
+        "name": "QuantityBasis",
+        "column": "QuantityBasis",
+        "description": "Unit basis the limit is measured in (Per Admission, Per Visit, Per Day)."
+      },
+      {
+        "name": "From",
+        "column": "From",
+        "description": "Starting value of a numeric range."
+      },
+      {
+        "name": "To",
+        "column": "To",
+        "description": "Ending value of a numeric range."
+      },
+      {
+        "name": "Amount",
+        "column": "Amount",
+        "description": "Dollar copay or coinsurance percentage."
+      },
+      {
+        "name": "Limit",
+        "column": "Limit",
+        "description": "Numeric limit (visit count or dollar cap)."
+      },
+      {
+        "name": "SystemOrder",
+        "column": "SystemOrder",
+        "description": "Internal system-level sequencing value."
+      },
+      {
+        "name": "Frequency",
+        "column": "Frequency",
+        "description": "How often the benefit/limit resets (Per Day, Per Week, Per Year)."
+      },
+      {
+        "name": "Claim_Form_Type",
+        "column": "Claim Form Type",
+        "description": "Claim form setting (Inpatient, Outpatient)."
+      },
+      {
+        "name": "AuthRequired",
+        "column": "AuthRequired",
+        "description": "Yes/No flag: whether Prior Authorization (PA) is required for this benefit. This is the CANONICAL field name. CRITICAL: If you output AuthRequired, DO NOT also output Auth_Required. They are identical. Output only one."
+      },
+      {
+        "name": "Auth_Det",
+        "column": "Auth Det",
+        "description": "Auth Determinant code/reference governing this benefit's PA requirement."
+      },
+      {
+        "name": "Auth_Amount",
+        "column": "Auth Amount",
+        "description": "Dollar amount tied to authorization."
+      },
+      {
+        "name": "Status",
+        "column": "Status",
+        "description": "Coverage status (Covered, Not Covered, Deny)."
+      },
+      {
+        "name": "MemberResp",
+        "column": "MemberResp",
+        "description": "Member financial responsibility amount or percentage."
+      },
+      {
+        "name": "PrimaryLimitValue",
+        "column": "PrimaryLimitValue",
+        "description": "Numeric value of primary limit."
+      },
+      {
+        "name": "PrimaryLimitType",
+        "column": "PrimaryLimitType",
+        "description": "Unit type of primary limit (Days, Visits)."
+      },
+      {
+        "name": "PrimaryLimitValuePerValue",
+        "column": "PrimaryLimitValuePerValue",
+        "description": "Quantity primary limit resets against."
+      },
+      {
+        "name": "PrimaryLimitValuePerType",
+        "column": "PrimaryLimitValuePerType",
+        "description": "Unit type primary limit resets against (Week, Month, Year)."
+      },
+      {
+        "name": "Limit_Condition_And_Or",
+        "column": "Limit Condition And_Or",
+        "description": "Logical operator (And/Or) combining primary and secondary limits."
+      },
+      {
+        "name": "SecondaryLimitValue",
+        "column": "SecondaryLimitValue",
+        "description": "Numeric value of secondary limit."
+      },
+      {
+        "name": "SecondaryLimitType",
+        "column": "SecondaryLimitType",
+        "description": "Unit type of secondary limit."
+      },
+      {
+        "name": "SecondaryLimitValuePerValue",
+        "column": "SecondaryLimitValuePerValue",
+        "description": "Quantity secondary limit resets against."
+      },
+      {
+        "name": "SecondaryLimitValuePerType",
+        "column": "SecondaryLimitValuePerType",
+        "description": "Unit type secondary limit resets against."
+      },
+      {
+        "name": "ExternalBenCapture_Benefit",
+        "column": "ExternalBenCapture-Benefit",
+        "description": "External accumulator benefit reference."
+      },
+      {
+        "name": "ExternalBenCapture_BenYearMax",
+        "column": "ExternalBenCapture-BenYearMax",
+        "description": "External accumulator benefit-year max reference."
+      },
+      {
+        "name": "ExternalBenCapture_Deductible",
+        "column": "ExternalBenCapture-Deductible",
+        "description": "External accumulator deductible reference."
+      },
+      {
+        "name": "ExternalBenCapture_Limit",
+        "column": "ExternalBenCapture-Limit",
+        "description": "External accumulator limit reference."
+      },
+      {
+        "name": "ExternalBenCapture_LifetimeMax",
+        "column": "ExternalBenCapture-LifetimeMax",
+        "description": "External accumulator lifetime max reference."
+      },
+      {
+        "name": "ExternalBenCapture_OutOfPocket",
+        "column": "ExternalBenCapture-OutOfPocket",
+        "description": "External accumulator out-of-pocket reference."
+      },
+      {
+        "name": "Encounter_Capture",
+        "column": "Encounter Capture",
+        "description": "Encounter reporting code."
+      },
+      {
+        "name": "Effective_Date",
+        "column": "Effective Date",
+        "description": "The effective date in YYYY-MM-DD format. CRITICAL: Only extract if the ticket explicitly states a calendar date such as 'effective 01/01/2026' or 'January 1, 2026' or 'eff date 2026-01-01'. A year used to IDENTIFY which benefit index/grid/list to update such as '2026 benefit indexes' or '2026 benefit grids' is NOT an effective date. DO NOT convert a year reference into a date. OMIT this field if no explicit date is given."
+      },
+      {
+        "name": "Terminated_Date",
+        "column": "Terminated Date",
+        "description": "Termination date YYYY-MM-DD. Set to null if omitted in ticket."
+      },
+      {
+        "name": "Is_Ref_Required",
+        "column": "Is Ref Required",
+        "description": "Yes/No flag: whether a referral is required. CRITICAL: Only extract this field if the ticket EXPLICITLY mentions referral requirements. Do NOT infer or assume this value from any other field or context."
+      },
+      {
+        "name": "Ref_Det",
+        "column": "Ref Det",
+        "description": "Referral Determinant reference code."
+      },
+      {
+        "name": "Ref_Amount",
+        "column": "Ref Amount",
+        "description": "Dollar amount tied to referral requirement."
+      },
+      {
+        "name": "Visit_Capture_Grouped_Networks",
+        "column": "Visit Capture Grouped Networks",
+        "description": "Networks grouped together for visit-count tracking."
+      },
+      {
+        "name": "Visit_Capture_Grouped_Determinants",
+        "column": "Visit Capture Grouped Determinants",
+        "description": "Determinants grouped together for visit-count tracking."
+      },
+      {
+        "name": "Is_Benefit_Priority",
+        "column": "Is Benefit Priority",
+        "description": "Yes/No flag: whether this benefit row takes priority."
+      },
+      {
+        "name": "IsReferral",
+        "column": "IsReferral",
+        "description": "Yes/No flag: whether this benefit row represents a referral-type benefit."
+      },
+      {
+        "name": "Payactions",
+        "column": "Payactions",
+        "description": "Pay action instruction."
+      },
+      {
+        "name": "Adjreason",
+        "column": "Adjreason",
+        "description": "Adjustment reason code."
+      }
+    ],
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  },
+  "BENEFIT_INDEX_ITEM": {
+    "schema_object": "BenefitIndexItem",
+    "description": "Extract Benefit Index Item row configuration changes. This covers Copays, Coinsurance, Prior Auth, and Pend rules.",
+    "prompt_instructions": [
+      "REMOVAL REQUEST RULE: When the ticket explicitly states 'remove authorization' or 'remove auth', set AuthRequired='No'. Do NOT leave it null or omit it.",
+      "DETERMINANT LIST CAPTURE: If multiple BDIDs are listed for an instruction, extract ALL target BDIDs into 'Determinant' as an array of strings.",
+      "NETWORK SPECIFICITY: If the ticket specifies 'for PAR only', set Network='PAR' or place AuthRequired='No' inside per_network_overrides under 'PAR'.",
+      "NO INVENTED DATES: Do NOT output default end dates like '9999-12-31' or '12/31/9999'. Leave Terminated_Date=null if unstated.",
+      "COINSURANCE: '20% coinsurance' -> ShareType='Coinsurance' and Amount='20'. You MUST STRIP the '%' sign from Amount.",
+      "PLAN NAME & CODE: 'IRA Codes' is NEVER a Plan Name or Plan Code. Leave null if missing.",
+      "PEND CODES: assign Pend/Adj Reason to the explicitly named section; if no section is named, leave both section-specific pairs null and preserve the legacy value only in compatibility output.",
+      "ADJ CODE RULE: Codes like 'B0101', 'B0100' etc. are Adjustment Reason Codes, NOT Determinant IDs. NEVER put them in the 'Determinant' field. If the ticket says 'Pend B0101', map Benefit_Payactions='Pend' and Benefit_Adjreason='B0101'. The Determinant field must only contain the actual BDID the ticket is updating.",
+      "SPREADSHEET LOBOTOMY: You must ONLY extract global rules that are EXPLICITLY stated in the ticket text itself (e.g. 'Set Auth to Yes'). If the ticket text does not provide explicit values, you MUST leave the fields NULL. Do NOT transcribe values from the attached spreadsheet sample row into the global JSON.",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "Plan_Code",
+        "column": "Plan Code",
+        "description": "CRITICAL: If a Plan Code is not explicitly given, KEEP IT EMPTY. DO NOT substitute BDIDs or Determinants into the Plan_Code field."
+      },
+      {
+        "name": "Plan_Name",
+        "column": "Plan Name",
+        "description": "Human-readable name of the benefit plan."
+      },
+      {
+        "name": "Health_Plan_Name",
+        "column": "Health Plan Name",
+        "description": "The Health Plan Name",
+        "aliases": [
+          "Health Plan Name",
+          "Health_Plan_Name"
+        ]
+      },
+      {
+        "name": "Line_Of_Business",
+        "column": "Line of Business",
+        "description": "The Line of Business",
+        "aliases": [
+          "Line of Business",
+          "LOB",
+          "Line_Of_Business"
+        ]
+      },
+      {
+        "name": "Insurance_Product",
+        "column": "Insurance Product",
+        "description": "The Insurance Product",
+        "aliases": [
+          "Insurance Product",
+          "Insurance_Product"
+        ]
+      },
+      {
+        "name": "Type",
+        "column": "Type",
+        "description": "The type of the Benefit Plan (e.g. DSNP, Multi-Tier)",
+        "aliases": [
+          "Type"
+        ]
+      },
+      {
+        "name": "Network",
+        "column": "Network",
+        "description": "Network scope this row applies to, e.g. PAR or NONPAR."
+      },
+      {
+        "name": "Determinant",
+        "column": "Determinant",
+        "description": "The Benefit Determinant(s) / BDID(s) this row is tied to. Output as a string or an array of strings if multiple BDIDs are listed."
+      },
+      {
+        "name": "Benefit_Grouping",
+        "column": "Benefit Grouping",
+        "description": "The benefit category/grouping this item belongs to. CRITICAL: ONLY extract if the ticket explicitly states the grouping name word-for-word. DO NOT infer or derive this from BDID names, therapy abbreviations (OT, PT, ST), or any other context. If not stated verbatim in the ticket, OMIT this field entirely."
+      },
+      {
+        "name": "Rider",
+        "column": "Rider",
+        "description": "The plan rider (supplemental benefit add-on) this row applies to."
+      },
+      {
+        "name": "Effective_Date",
+        "column": "Effective Date",
+        "description": "The effective date in YYYY-MM-DD format. CRITICAL: Only extract if the ticket explicitly states a calendar date such as 'effective 01/01/2026' or 'January 1, 2026' or 'eff date 2026-01-01'. A year used to IDENTIFY which benefit index/grid/list to update such as '2026 benefit indexes' or '2026 benefit grids' is NOT an effective date. DO NOT convert a year reference into a date. OMIT this field if no explicit date is given."
+      },
+      {
+        "name": "Terminated_Date",
+        "column": "Terminated Date",
+        "description": "The date this benefit configuration row is terminated. Set to null if unstated."
+      },
+      {
+        "name": "ShareType",
+        "column": "ShareType",
+        "description": "The member cost-share mechanism for this benefit, e.g. Copayment or Coinsurance."
+      },
+      {
+        "name": "Amount",
+        "column": "Amount",
+        "description": "The dollar copay/coinsurance amount the member owes."
+      },
+      {
+        "name": "QuantityBasis",
+        "column": "QuantityBasis",
+        "description": "The unit basis the benefit limit is measured in."
+      },
+      {
+        "name": "From",
+        "column": "From",
+        "description": "Starting value of a numeric range this row applies to."
+      },
+      {
+        "name": "To",
+        "column": "To",
+        "description": "Ending value of a numeric range this row applies to."
+      },
+      {
+        "name": "Order",
+        "column": "Order",
+        "description": "Numeric processing/display order of this benefit row."
+      },
+      {
+        "name": "Frequency",
+        "column": "Frequency",
+        "description": "How often the benefit/limit resets or applies."
+      },
+      {
+        "name": "Claim_Form_Type",
+        "column": "Claim Form Type",
+        "description": "The type of claim form/setting this row applies to."
+      },
+      {
+        "name": "Status",
+        "column": "Status",
+        "description": "The coverage status/decision for this benefit row."
+      },
+      {
+        "name": "MemberResp",
+        "column": "MemberResp",
+        "description": "The member's financial responsibility amount or percentage."
+      },
+      {
+        "name": "Is_Copay_Stacking",
+        "column": "Is Copay Stacking",
+        "description": "Yes/No flag: whether multiple copays can stack."
+      },
+      {
+        "name": "Is_Coinsurance_Stacking",
+        "column": "Is Coinsurance Stacking",
+        "description": "Yes/No flag: whether coinsurance amounts can stack."
+      },
+      {
+        "name": "Is_Include_Spouse",
+        "column": "Is Include Spouse",
+        "description": "Yes/No flag: whether the member's spouse is included/covered."
+      },
+      {
+        "name": "Is_Include_Dependent",
+        "column": "Is Include Dependent",
+        "description": "Yes/No flag: whether dependents are included/covered."
+      },
+      {
+        "name": "Is_In_LifeTime_Max",
+        "column": "Is In LifeTime Max",
+        "description": "Yes/No flag: whether this benefit counts toward lifetime maximum."
+      },
+      {
+        "name": "LifeTime_Max_Amount",
+        "column": "LifeTime Max Amount",
+        "description": "Dollar amount of lifetime maximum benefit cap."
+      },
+      {
+        "name": "Is_In_Benefit_Year_Max",
+        "column": "Is In Benefit Year Max",
+        "description": "Yes/No flag: whether this benefit counts toward benefit-year maximum."
+      },
+      {
+        "name": "Benefit_Year_Max_Amount",
+        "column": "Benefit Year Max Amount",
+        "description": "Dollar amount of benefit-year maximum cap."
+      },
+      {
+        "name": "Is_Deductible",
+        "column": "Is Deductible",
+        "description": "Yes/No flag: whether this benefit is subject to a deductible."
+      },
+      {
+        "name": "Deductible_Amount",
+        "column": "Deductible Amount",
+        "description": "Dollar amount of deductible that applies."
+      },
+      {
+        "name": "Is_OutOfPocket",
+        "column": "Is OutOfPocket",
+        "description": "Yes/No flag: whether this benefit counts toward out-of-pocket maximum."
+      },
+      {
+        "name": "Out_Of_Pocket_Amount",
+        "column": "Out Of Pocket Amount",
+        "description": "Dollar amount of out-of-pocket maximum."
+      },
+      {
+        "name": "SystemOrder",
+        "column": "SystemOrder",
+        "description": "Internal system-level sequencing value."
+      },
+      {
+        "name": "AuthRequired",
+        "column": "AuthRequired",
+        "description": "Yes/No flag: whether Prior Authorization (PA) is required for this benefit. This is the CANONICAL field name. CRITICAL: If you output AuthRequired, DO NOT also output Auth_Required. They are identical. Output only one."
+      },
+      {
+        "name": "Auth_Det",
+        "column": "Auth Det",
+        "description": "Auth Determinant code/reference governing this benefit's PA requirement."
+      },
+      {
+        "name": "Auth_Amount",
+        "column": "Auth Amount",
+        "description": "Dollar amount tied to authorization."
+      },
+      {
+        "name": "PrimaryLimitValue",
+        "column": "PrimaryLimitValue",
+        "description": "Numeric value of primary limit."
+      },
+      {
+        "name": "PrimaryLimitType",
+        "column": "PrimaryLimitType",
+        "description": "Unit type of primary limit."
+      },
+      {
+        "name": "PrimaryLimitValuePerValue",
+        "column": "PrimaryLimitValuePerValue",
+        "description": "Quantity primary limit resets against."
+      },
+      {
+        "name": "PrimaryLimitValuePerType",
+        "column": "PrimaryLimitValuePerType",
+        "description": "Unit type primary limit resets against."
+      },
+      {
+        "name": "Limit_Condition_And_Or",
+        "column": "Limit Condition And_Or",
+        "description": "Logical operator (And/Or) combining limits."
+      },
+      {
+        "name": "SecondaryLimitValue",
+        "column": "SecondaryLimitValue",
+        "description": "Numeric value of secondary limit."
+      },
+      {
+        "name": "SecondaryLimitType",
+        "column": "SecondaryLimitType",
+        "description": "Unit type of secondary limit."
+      },
+      {
+        "name": "SecondaryLimitValuePerValue",
+        "column": "SecondaryLimitValuePerValue",
+        "description": "Quantity secondary limit resets against."
+      },
+      {
+        "name": "SecondaryLimitValuePerType",
+        "column": "SecondaryLimitValuePerType",
+        "description": "Unit type secondary limit resets against."
+      },
+      {
+        "name": "ExternalBenCapture_Benefit",
+        "column": "ExternalBenCapture-Benefit",
+        "description": "External accumulator benefit reference."
+      },
+      {
+        "name": "ExternalBenCapture_BenYearMax",
+        "column": "ExternalBenCapture-BenYearMax",
+        "description": "External accumulator benefit-year max reference."
+      },
+      {
+        "name": "ExternalBenCapture_Deductible",
+        "column": "ExternalBenCapture-Deductible",
+        "description": "External accumulator deductible reference."
+      },
+      {
+        "name": "ExternalBenCapture_Limit",
+        "column": "ExternalBenCapture-Limit",
+        "description": "External accumulator limit reference."
+      },
+      {
+        "name": "ExternalBenCapture_LifetimeMax",
+        "column": "ExternalBenCapture-LifetimeMax",
+        "description": "External accumulator lifetime max reference."
+      },
+      {
+        "name": "ExternalBenCapture_OutOfPocket",
+        "column": "ExternalBenCapture-OutOfPocket",
+        "description": "External accumulator out-of-pocket reference."
+      },
+      {
+        "name": "Encounter_Capture",
+        "column": "Encounter Capture",
+        "description": "Encounter reporting code."
+      },
+      {
+        "name": "Is_Ref_Required",
+        "column": "Is Ref Required",
+        "description": "Yes/No flag: whether a referral is required. CRITICAL: Only extract this field if the ticket EXPLICITLY mentions referral requirements. Do NOT infer or assume this value from any other field or context."
+      },
+      {
+        "name": "Ref_Det",
+        "column": "Ref Det",
+        "description": "Referral Determinant reference code."
+      },
+      {
+        "name": "Ref_Amount",
+        "column": "Ref Amount",
+        "description": "Dollar amount tied to referral requirement."
+      },
+      {
+        "name": "Visit_Capture_Grouped_Networks",
+        "column": "Visit Capture Grouped Networks",
+        "description": "Networks grouped together for visit-count tracking."
+      },
+      {
+        "name": "Visit_Capture_Grouped_Determinants",
+        "column": "Visit Capture Grouped Determinants",
+        "description": "Determinants grouped together for visit-count tracking."
+      },
+      {
+        "name": "Is_Benefit_Priority",
+        "column": "Is Benefit Priority",
+        "description": "Yes/No flag: whether this benefit row takes priority."
+      },
+      {
+        "name": "IsReferral",
+        "column": "IsReferral",
+        "description": "Yes/No flag: whether this benefit row represents a referral benefit."
+      },
+      {
+        "name": "Limit_Payactions",
+        "column": "Limit Pay Actions",
+        "description": "Pay action governing the limit."
+      },
+      {
+        "name": "Limit_Adjreason",
+        "column": "Limit Adj Reason",
+        "description": "Adjustment reason governing the limit."
+      },
+      {
+        "name": "Benefit_Payactions",
+        "column": "Benefit Pay Actions",
+        "description": "Pay action governing the overall benefit."
+      },
+      {
+        "name": "Benefit_Adjreason",
+        "column": "Benefit Adj Reason",
+        "description": "Adjustment reason governing the overall benefit."
+      }
+    ],
+    "field_groups": {
+      "context": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Benefit_Grouping",
+        "Rider"
+      ],
+      "calculation_actions": [
+        "Is_In_LifeTime_Max",
+        "LifeTime_Max_Amount",
+        "Is_In_Benefit_Year_Max",
+        "Benefit_Year_Max_Amount",
+        "Is_Deductible",
+        "Deductible_Amount",
+        "Is_OutOfPocket",
+        "Out_Of_Pocket_Amount",
+        "Is_Include_Spouse",
+        "Is_Include_Dependent",
+        "Is_Copay_Stacking",
+        "Is_Coinsurance_Stacking",
+        "Is_Benefit_Priority"
+      ],
+      "share_actions": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Benefit_Grouping",
+        "Rider",
+        "Effective_Date",
+        "Terminated_Date",
+        "AuthRequired",
+        "Auth_Det",
+        "Auth_Amount",
+        "Status",
+        "Encounter_Capture"
+      ],
+      "share_and_cost": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Benefit_Grouping",
+        "Rider",
+        "Effective_Date",
+        "Terminated_Date",
+        "ShareType",
+        "Amount",
+        "QuantityBasis",
+        "From",
+        "To",
+        "Order",
+        "Frequency",
+        "Claim_Form_Type",
+        "MemberResp"
+      ],
+      "authorization_actions": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "AuthRequired",
+        "Auth_Det",
+        "Auth_Amount"
+      ],
+      "coverage_actions": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Status",
+        "MemberResp"
+      ],
+      "limits": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Benefit_Grouping",
+        "Rider",
+        "Effective_Date",
+        "Terminated_Date",
+        "Is_In_LifeTime_Max",
+        "LifeTime_Max_Amount",
+        "Is_In_Benefit_Year_Max",
+        "Benefit_Year_Max_Amount",
+        "Is_Deductible",
+        "Deductible_Amount",
+        "Is_OutOfPocket",
+        "Out_Of_Pocket_Amount",
+        "SystemOrder",
+        "PrimaryLimitValue",
+        "PrimaryLimitType",
+        "PrimaryLimitValuePerValue",
+        "PrimaryLimitValuePerType",
+        "Limit_Condition_And_Or",
+        "SecondaryLimitValue",
+        "SecondaryLimitType",
+        "SecondaryLimitValuePerValue",
+        "SecondaryLimitValuePerType",
+        "Limit_Payactions",
+        "Limit_Adjreason"
+      ],
+      "external_capture": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Benefit_Grouping",
+        "Rider",
+        "Effective_Date",
+        "Terminated_Date",
+        "ExternalBenCapture_Benefit",
+        "ExternalBenCapture_BenYearMax",
+        "ExternalBenCapture_Deductible",
+        "ExternalBenCapture_Limit",
+        "ExternalBenCapture_LifetimeMax",
+        "ExternalBenCapture_OutOfPocket",
+        "Visit_Capture_Grouped_Networks",
+        "Visit_Capture_Grouped_Determinants"
+      ],
+      "benefit_actions": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Benefit_Payactions",
+        "Benefit_Adjreason"
+      ],
+      "out_of_system": [
+        "Plan_Code",
+        "Plan_Name",
+        "Network",
+        "Determinant",
+        "Encounter_Capture"
+      ],
+      "referral_actions": [
+        "Is_Ref_Required",
+        "Ref_Det",
+        "Ref_Amount",
+        "IsReferral"
+      ]
+    },
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  },
+  "BENEFIT_LIMIT": {
+    "schema_object": "BenefitLimit",
+    "description": "Extract plan-level benefit limit capture updates.",
+    "prompt_instructions": [
+      "REMOVAL REQUEST RULE: ONLY set Auth_Required='No' if the ticket text EXPLICITLY states 'remove authorization' or similar. Do NOT guess or hallucinate.",
+      "DETERMINANT LIST SUPPORT: Extract all target BDIDs into 'Determinant' as an array of strings if multiple BDIDs are named.",
+      "Extract ONLY fields relevant to BenefitLimit.",
+      "Capture PAR vs NONPAR network variations independently in per_network_overrides.",
+      "PLAN NAME & CODE: 'IRA Codes' is NEVER a Plan Name or Plan Code. Leave null if missing.",
+      "SPREADSHEET LOBOTOMY: You must ONLY extract global rules that are EXPLICITLY stated in the ticket text itself (e.g. 'Set Auth to Yes'). If the ticket text does not provide explicit values, you MUST leave the fields NULL. Do NOT transcribe values from the attached spreadsheet sample row into the global JSON.",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "Plan_Code",
+        "column": "Plan Code",
+        "description": "CRITICAL: If a Plan Code is not explicitly given, KEEP IT EMPTY. DO NOT substitute BDIDs or Determinants into the Plan_Code field."
+      },
+      {
+        "name": "Plan_Name",
+        "column": "Plan Name",
+        "description": "Human-readable name of the benefit plan."
+      },
+      {
+        "name": "Health_Plan_Name",
+        "column": "Health Plan Name",
+        "description": "The Health Plan Name",
+        "aliases": [
+          "Health Plan Name",
+          "Health_Plan_Name"
+        ]
+      },
+      {
+        "name": "Line_Of_Business",
+        "column": "Line of Business",
+        "description": "The Line of Business",
+        "aliases": [
+          "Line of Business",
+          "LOB",
+          "Line_Of_Business"
+        ]
+      },
+      {
+        "name": "Insurance_Product",
+        "column": "Insurance Product",
+        "description": "The Insurance Product",
+        "aliases": [
+          "Insurance Product",
+          "Insurance_Product"
+        ]
+      },
+      {
+        "name": "Type",
+        "column": "Type",
+        "description": "The type of the Benefit Plan (e.g. DSNP, Multi-Tier)",
+        "aliases": [
+          "Type"
+        ]
+      },
+      {
+        "name": "Network",
+        "column": "Network",
+        "description": "PAR or NONPAR."
+      },
+      {
+        "name": "Determinant",
+        "column": "Determinant",
+        "description": "The BDID identifier. Output as string or array of strings if multiple."
+      },
+      {
+        "name": "Order",
+        "column": "Order",
+        "description": "Deductible/Copay cost-share ordering."
+      },
+      {
+        "name": "Plan_Type",
+        "column": "Plan Type",
+        "description": "The insurance plan type (e.g. HMO, PPO, POS) -- NOT the benefit category."
+      },
+      {
+        "name": "Share_Type",
+        "column": "Share Type",
+        "description": "Copayment / Co-insurance / Deductible / Not To Exceed."
+      },
+      {
+        "name": "Quantity_Basis",
+        "column": "Quantity Basis",
+        "description": "Per Visit / Per Day / Per Admission / Per Line / Per Month / Per Year / Per Benefit Period."
+      },
+      {
+        "name": "From",
+        "column": "From",
+        "description": "Starting value of a numeric range this limit applies to."
+      },
+      {
+        "name": "To",
+        "column": "To",
+        "description": "Ending value of a numeric range this limit applies to."
+      },
+      {
+        "name": "Amount",
+        "column": "Amount",
+        "description": "Dollar or percentage member-share value for this limit action."
+      },
+      {
+        "name": "Limit",
+        "column": "Limit",
+        "description": "Maximum benefit limit for the service."
+      },
+      {
+        "name": "System_Order",
+        "column": "System Order",
+        "description": "Internal system-level sequencing value."
+      },
+      {
+        "name": "Frequency",
+        "column": "Frequency",
+        "description": "Per Day / Per Claim / Per Unit / None cost-share frequency."
+      },
+      {
+        "name": "Claim_Form_Type",
+        "column": "Claim Form Type",
+        "description": "HCFA/UB claim form type."
+      },
+      {
+        "name": "Effective_Date",
+        "column": "Effective Date",
+        "description": "The effective date in YYYY-MM-DD format. CRITICAL: Only extract if the ticket explicitly states a calendar date such as 'effective 01/01/2026' or 'January 1, 2026' or 'eff date 2026-01-01'. A year used to IDENTIFY which benefit index/grid/list to update such as '2026 benefit indexes' or '2026 benefit grids' is NOT an effective date. DO NOT convert a year reference into a date. OMIT this field if no explicit date is given."
+      },
+      {
+        "name": "Terminated_Date",
+        "column": "Terminated Date",
+        "description": "Termination date YYYY-MM-DD. Set to null if unstated."
+      },
+      {
+        "name": "Override_Allowed",
+        "column": "Override Allowed",
+        "description": "Yes/No: whether this limit can be overridden."
+      },
+      {
+        "name": "Inpatient_Required",
+        "column": "Inpatient Required",
+        "description": "Yes/No: whether inpatient status is required for this limit."
+      },
+      {
+        "name": "DOS_Plus_Minus",
+        "column": "DOS Plus Minus",
+        "description": "Date-of-service tolerance window, in days, for this limit."
+      },
+      {
+        "name": "Auth_Required",
+        "column": "Authorization Required (Y/N)",
+        "description": "Alias for AuthRequired \u2014 DO NOT output both. Yes/No flag for Prior Authorization requirement. CRITICAL: Use AuthRequired as the canonical name. Only output Auth_Required if AuthRequired is not present in the schema."
+      },
+      {
+        "name": "Auth_Determination",
+        "column": "Authorization Det",
+        "description": "Reference to the authorization determinant governing this limit."
+      },
+      {
+        "name": "Auth_Amount",
+        "column": "Authorization Amount ($)",
+        "description": "Dollar amount at which authorization applies."
+      },
+      {
+        "name": "Status",
+        "column": "Status",
+        "description": "Covered / Not Covered coverage status."
+      },
+      {
+        "name": "Member_Responsibility",
+        "column": "Member Responsible (Y/N)",
+        "description": "Yes/No: whether the service is member responsibility."
+      },
+      {
+        "name": "Limit_Value",
+        "column": "Primary/Secondary Limit Value",
+        "description": "Numeric value of a limit."
+      },
+      {
+        "name": "Limit_Units",
+        "column": "Limit Type",
+        "description": "Days / Dollars / Visits / Each / Hours / Weeks / Item / Rental / Purchase."
+      },
+      {
+        "name": "Limit_Per",
+        "column": "Limit Value Per Value",
+        "description": "The 'per' quantity this limit resets against."
+      },
+      {
+        "name": "Limit_Timeframe",
+        "column": "Limit Value Per Type",
+        "description": "Week / Month / Quarter / Benefit Year / Calendar Year / Lifetime, etc."
+      },
+      {
+        "name": "Limit_Condition_Or",
+        "column": "Limit Condition And_Or",
+        "description": "And/Or compound-limit operator."
+      },
+      {
+        "name": "Two_Level_Limit_Type",
+        "column": "Two Level Limit Type",
+        "description": "Whether this is a primary-only or primary+secondary limit configuration."
+      },
+      {
+        "name": "Visit_Limit_Capture",
+        "column": "Visit Limit Capture",
+        "description": "Yes/No: whether visit counts are captured toward this limit."
+      },
+      {
+        "name": "Pay_Actions",
+        "column": "Pay Actions",
+        "description": "Pend / Deny / Informational / Adjusted."
+      },
+      {
+        "name": "Adjustment_Reason",
+        "column": "Adjustment Reason Code",
+        "description": "Required alongside Pay Actions; the specific reason code."
+      },
+      {
+        "name": "External_Benefit_Capture_Benefit",
+        "column": "External Ben Capture-Benefit",
+        "description": "External Member Accumulator reference for this benefit."
+      },
+      {
+        "name": "External_Benefit_Capture_BenYearMax",
+        "column": "External Ben Capture-Ben Year Max",
+        "description": "External accumulator reference for benefit-year max."
+      },
+      {
+        "name": "External_Benefit_Capture_Deductible",
+        "column": "External Ben Capture-Deductible",
+        "description": "External accumulator reference for deductible."
+      },
+      {
+        "name": "External_Benefit_Capture_Limit",
+        "column": "External Ben Capture-Limit",
+        "description": "External accumulator reference for this limit."
+      },
+      {
+        "name": "External_Benefit_Capture_LifetimeMax",
+        "column": "External Ben Capture-Lifetime Max",
+        "description": "External accumulator reference for lifetime max."
+      },
+      {
+        "name": "External_Benefit_Capture_OutOfPocket",
+        "column": "External Ben Capture-Out of Pocket",
+        "description": "External accumulator reference for out-of-pocket max."
+      },
+      {
+        "name": "Encounter_Capture",
+        "column": "Encounter Capture",
+        "description": "Encounter reporting selection for member obligation accumulation."
+      },
+      {
+        "name": "Allow_Future_Dates_Of_Service",
+        "column": "N/A",
+        "description": "Whether future dates of service are allowed under this limit configuration."
+      }
+    ],
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  },
+  "BENEFIT_LIST": {
+    "schema_object": "BenefitList",
+    "description": "Extract plan-level Benefit List entries.",
+    "prompt_instructions": [
+      "A Benefit List change concerns the plan-level list entry itself.",
+      "YEAR: Extract any stated plan year (e.g. '2026') even if specific Benefit_Plan_IDs are omitted.",
+      "PLAN NAME & CODE: 'IRA Codes' is NEVER a plan identifier. Leave Plan_Code, Plan_Name, and Benefit_Plan_Type completely null if they are missing or if the only label provided is 'IRA Codes'.",
+      "CRITICAL DATE FORMAT: Format all dates strictly as YYYY-MM-DD.",
+      "TARGET IDENTIFICATION RULE: To update a Benefit List, you MUST extract EITHER the Year OR the Plan_Code/Plan_Name/Network. If the ticket mentions a year (e.g., 2026), extract it. If it specifies plans/networks, extract those. If NONE of these are provided, leave them null and the Critic will escalate.",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "Year",
+        "column": "Year",
+        "description": "Plan year."
+      },
+      {
+        "name": "Plan_Code",
+        "column": "Plan Code",
+        "description": "CRITICAL: If a Plan Code is not explicitly given, KEEP IT EMPTY. DO NOT substitute BDIDs or Determinants into the Plan_Code field."
+      },
+      {
+        "name": "Plan_Name",
+        "column": "Plan Name",
+        "description": "Human-readable name of benefit plan."
+      },
+      {
+        "name": "Network",
+        "column": "Network",
+        "description": "The specific network (e.g. PAR, NONPAR)."
+      },
+      {
+        "name": "Benefit_Plan_Type",
+        "column": "Benefit Plan Type",
+        "description": "Category/type of benefit plan."
+      },
+      {
+        "name": "Description",
+        "column": "Description",
+        "description": "Free-text description."
+      }
+    ],
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  },
+  "CONTRACT_EXCEPTION": {
+    "schema_object": "ContractException",
+    "description": "Extract Exception Of Contract (EOC) updates for existing or new contract records.",
+    "prompt_instructions": [
+      "UNDERSTAND CONTEXT - EXAMPLES VS TARGETS: You must analyze the intent of listed contract IDs. If a ticket says 'already completed', 'done', or 'use as example', those IDs represent completed reference work, NOT the target contracts needing updates.",
+      "EXCLUSION MANDATE: Never extract 'already completed' or 'example' contract IDs into the 'Contract_ID' field. They are explicitly finished.",
+      "WHERE TO FIND TARGETS: Target Contract IDs exist ONLY in attached files/rows or as explicit lists of pending work.",
+      "MISSING TARGET CONTRACT ID HANDLING: If no attachment rows are provided and all listed contract IDs in the ticket body are completed examples, set 'Contract_ID' to null.",
+      "PARTIAL EXTRACTION MANDATE: Always extract valid global configuration rules that ARE stated (e.g. Effective_Date='2026-09-01', Exception_Type=['Inpatient', 'Outpatient']) even when target Contract_IDs are missing or set to null.",
+      "DO NOT extract contract IDs listed as reference examples or 'already completed' into Contract_ID.",
+      "Extract explicit dates (e.g., Eff date 09/01/2026 -> Effective_Date: '09/01/2026') into fields even if Contract_ID is null.",
+      "Leave Contract_ID as null if target contracts are located only in an attached spreadsheet.",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "Contract_ID",
+        "column": "Contract Name",
+        "description": "Unique Contract ID(s) needing update. Set to null if the only IDs in the text are marked as 'already completed' or 'examples'. When an attachment lists the real target contracts, leave this null in 'fields' -- it is populated per-row deterministically via attachment_row_mapping."
+      },
+      {
+        "name": "Exception_Type",
+        "column": "Exception Type",
+        "description": "Category of exception row (e.g. Inpatient, Outpatient). Output as string or array of strings."
+      },
+      {
+        "name": "Ex_Name",
+        "column": "Ex.Name",
+        "description": "Human-readable exception row name."
+      },
+      {
+        "name": "Effective_Date",
+        "column": "Eff Date",
+        "description": "Effective date (YYYY-MM-DD)."
+      },
+      {
+        "name": "Term_Date",
+        "column": "Term Date",
+        "description": "Termination date (YYYY-MM-DD). Set to null if unstated."
+      },
+      {
+        "name": "Determinant_ID",
+        "column": "Determinant ID",
+        "description": "BDID mapping (e.g. INPTOB, OBSERVATION_2)."
+      },
+      {
+        "name": "Fee_Schedule",
+        "column": "Fee Schedule",
+        "description": "Fee schedule reference."
+      },
+      {
+        "name": "Percent_Of_FS_or_BC",
+        "column": "% of F/S or BC",
+        "description": "Percentage of Fee Schedule or Billed Charges."
+      }
+    ],
+    "attachment_row_mapping": {
+      "Contract_ID": [
+        "Contract Name",
+        "Contract ID",
+        "Contract"
+      ]
+    },
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  },
+  "NEW_DETERMINANT": {
+    "schema_object": "BenefitIndexItem",
+    "description": "Extract parameters required to register a brand-new Determinant (BDID).",
+    "prompt_instructions": [
+      "DETERMINANT NAMING: If the ticket gives explicit literal BDID strings, extract them into 'Determinant' as a string or array of strings.",
+      "DATE-BOUND ROLLOVER: If the ticket requests creating a new BDID with a date range suffix (e.g. 'MEDICARE_PART_B_INFLATION_REBATE_07012026_09302026'), you MUST extract the date strings into Effective_Date (e.g. '2026-07-01') and Terminated_Date (e.g. '2026-09-30'). You MUST ALSO extract the base name WITHOUT the dates (e.g. 'MEDICARE_PART_B_INFLATION_REBATE') into the 'Base_Determinant_Name' field, so the system knows which previous versions to deactivate.",
+      "If the ticket does NOT give an explicit BDID string, derive it from defining criteria (e.g., 'Claims billed with POS 12' -> Determinant='POS_12').",
+      "Do NOT use generic labels like 'IRA Codes' as the BDID name.",
+      "SPREADSHEET LOBOTOMY: If an attachment is provided with a per-code payment/coinsurance table (columns like 'HCPCS Code', 'Payment Limit', 'Co-insurance Percentage'), do NOT try to transcribe those per-row values yourself -- leave 'HCPCS_Code', 'Payment_Limit', and 'Coinsurance_Percentage' OMITTED. The backend deterministically maps each attachment row to its own output row via attachment_row_mapping. Only extract GLOBAL rules stated in the ticket text itself (e.g. a flat '20% coinsurance' or 'auth amount $1500' that applies to every row).",
+      "YEAR / DATE RULE: If the year or effective date is stated (e.g. 2026, 07/01/2026), extract it into Effective_Date formatted as YYYY-MM-DD. If NO year or date is mentioned at all, leave Effective_Date null -- the Critic will escalate asking for the effective date before the BDID is created.",
+      "CODE EXTRACTION: Extract any CPT or HCPCS codes explicitly mentioned in the ticket text into the 'Values' array. Do NOT attempt to separate them into 'Group 1' or 'Group 2'. Just output a single flat array of codes. Our backend classifier will sort them.",
+      "CODE COUNTS VS ACTUAL CODES: If the ticket text says something like 'Add CPT codes: 78', the number 78 is a COUNT of how many codes are in the attachment. It is NOT a CPT code. Do NOT extract counts or quantities into the Values array. If the actual specific codes are in an attached spreadsheet, leave the Values array completely EMPTY [].",
+      "DEPENDENT DROPDOWN RULE: You must strictly choose 'Source_Table' and 'Subsource'.",
+      "  - If Source_Table = 'Provider': Subsource MUST be exactly one of: [Assignment Type, Contract Status, Degree, Is Specialist, Line of Business, Network, NPI Provider, PCP Flag, Provider ID, Specialty Type]",
+      "  - If Source_Table = 'Codes': Subsource MUST be exactly one of: [ADA ServiceCode, Calculated DRG Code, Claim Type (UB)(HCFA), CPT Codes, HCPCS Codes, ICD10 Diagnosis Codes, ICD10 Procedure Codes, ICD9 Diagnosis Codes, ICD9 Procedure Codes, Medicaid Code, Modifier (1-4), Non Standard Codes, Place of Service, POA indicator, Revenue Codes, RUG Codes, Rug Codes Type of Bill (UB), Type Of Bill (UB), Units (HCFA), Units (UB), Value Codes (UB)]",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "Determinant",
+        "column": "Determinant",
+        "description": "New BDID identifier string or list of strings."
+      },
+      {
+        "name": "Base_Determinant_Name",
+        "column": "Base Determinant Name",
+        "description": "If this is a date-bound rollover (e.g. BDID ends in _MMDDYYYY), this field MUST contain the base name without the dates. Used for deactivating the prior version."
+      },
+      {
+        "name": "ShareType",
+        "column": "ShareType",
+        "description": "Copayment or Coinsurance."
+      },
+      {
+        "name": "Amount",
+        "column": "Amount",
+        "description": "Cost share amount or percentage."
+      },
+      {
+        "name": "AuthRequired",
+        "column": "AuthRequired",
+        "description": "Yes/No PA requirement."
+      },
+      {
+        "name": "Payactions",
+        "column": "Payactions",
+        "description": "Pend / Deny / Informational."
+      },
+      {
+        "name": "Adjreason",
+        "column": "Adjreason",
+        "description": "Adjustment reason code."
+      },
+      {
+        "name": "Effective_Date",
+        "column": "Effective Date",
+        "description": "Effective date YYYY-MM-DD."
+      },
+      {
+        "name": "Terminated_Date",
+        "column": "Terminated Date",
+        "description": "Termination date YYYY-MM-DD. Set to null if unstated."
+      },
+      {
+        "name": "HCPCS_Code",
+        "column": "HCPCS Code",
+        "description": "Per-row HCPCS/CPT code from an attached code list. Populated deterministically per attachment row -- never by the LLM."
+      },
+      {
+        "name": "Short_Description",
+        "column": "Short Description",
+        "description": "Per-row human-readable description of the code, from the attachment."
+      },
+      {
+        "name": "HCPCS_Code_Dosage",
+        "column": "HCPCS Code Dosage",
+        "description": "Per-row dosage/unit qualifier for the code, from the attachment (e.g. '1 ML')."
+      },
+      {
+        "name": "Payment_Limit",
+        "column": "Payment Limit",
+        "description": "Per-row dollar payment limit for this specific code, from the attachment. Distinct from the header-level 'Amount' field."
+      },
+      {
+        "name": "Coinsurance_Percentage",
+        "column": "Co-insurance Percentage",
+        "description": "Per-row coinsurance percentage for this specific code, from the attachment."
+      },
+      {
+        "name": "Values",
+        "column": "Values",
+        "description": "Array of CPT and HCPCS codes to attach to the new BDID. Do not attempt to separate or group them."
+      }
+    ],
+    "attachment_row_mapping": {
+      "HCPCS_Code": [
+        "HCPCS Code",
+        "HCPCS"
+      ],
+      "Short_Description": [
+        "Short Description",
+        "Description"
+      ],
+      "HCPCS_Code_Dosage": [
+        "HCPCS Code Dosage",
+        "Dosage"
+      ],
+      "Payment_Limit": [
+        "Payment Limit"
+      ],
+      "Coinsurance_Percentage": [
+        "Co-insurance Percentage",
+        "Coinsurance Percentage"
+      ]
+    },
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  },
+  "EDIT_DETERMINANT": {
+    "description": "Extract fields required to edit an existing Benefit Determinant.",
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR.",
+      "NO PLACEHOLDERS: Do NOT invent 'BDID_1', 'Group1', etc. Extract the literal BDID/Determinant text.",
+      "DISTINGUISH CODE TYPES: You must only extract procedure codes (CPT/HCPCS) into code fields.",
+      "CPT codes are EXACTLY 5 digits (e.g., 99213) or 4 digits and 1 letter.",
+      "HCPCS codes are EXACTLY 1 uppercase letter followed by 4 digits (e.g., J0131).",
+      "DO NOT extract ICD-9 or ICD-10 diagnosis codes. ICD codes typically contain a decimal point (e.g., Z00.00, 250.0) and must be ignored unless explicitly requested.",
+      "DO NOT extract Pend, Auth, or Deny rules (e.g., 'Pend B0101') as the Determinant name. If the ticket says 'add CPTs to appropriate BDID to Pend B0101', the Determinant is unstated. Leave it null.",
+      "VALUES FIELD STRICT RULE: You must NEVER extract a Pend code (e.g., 'B0101') into the 'Values' field. 'B0101' is a Pend action, NOT a procedure code. If the ticket says 'add CPTs' but doesn't list the actual 5-digit CPT codes, you must output an empty array []. Do NOT use 'B0101' as a CPT code.",
+      "DETERMINANT HALLUCINATION RULE: NEVER output the schema name (e.g., 'EDIT_DETERMINANT') as the Determinant ID. If the Determinant ID is not stated, leave it null.",
+      "DEPENDENT DROPDOWN RULE: You must map natural language (like 'Provider Specialty') to the closest allowed 'Source_Table' and 'Subsource' from the hierarchy below. Do not hallucinate tables:",
+      "  - If Source_Table = 'Codes': Subsource MUST be semantically mapped to the closest dropdown value from: [ADA ServiceCode, Calculated DRG Code, Claim Type (UB)(HCFA), CPT Codes, HCPCS Codes, ICD10 Diagnosis Codes, ICD10 Procedure Codes, ICD9 Diagnosis Codes, ICD9 Procedure Codes, Medicaid Code, Modifier (1-4), Non Standard Codes, Place of Service, POA indicator, Revenue Codes, RUG Codes, Rug Codes Type of Bill (UB), Type Of Bill (UB), Units (HCFA), Units (UB), Value Codes (UB)]",
+      "  - If Source_Table = 'Provider': Subsource MUST be semantically mapped to the closest dropdown value from: [Assignment Type, Contract Status, Degree, Is Specialist, Line of Business, Network, NPI Provider, PCP Flag, Provider ID, Specialty Type]",
+      "  - If Source_Table = 'Benefit_Grids': Subsource MUST be 'Section_15', etc.",
+      "GROUP UI RULE: Restrict the Group field strictly to numbered UI elements (e.g., 'Group 1'). Omit Group entirely rather than extracting clinical categories.",
+      "TYPE INFERENCE RULE: If the Type field is missing from the ticket, infer it semantically. If it involves a BDID, clinical limit, or starts with B0, output 'Benefit'. If it involves providers or contracts, output 'Contract'.",
+      "CODE COUNTS VS ACTUAL CODES: If the ticket text says something like 'Add CPT codes: 78', the number 78 is a COUNT of how many codes are in the attachment. It is NOT a CPT code. Do NOT extract counts or quantities into the Values array. If the actual specific codes are in an attached spreadsheet, leave the Values array completely EMPTY [].",
+      "SEMANTIC MAPPING: If the ticket says 'Provider Specialty', map Source_Table='Provider' and Subsource='Specialty Type'.",
+      "PARTIAL EXTRACTION RULE: Even if the Determinant/BDID is missing from the ticket, you MUST STILL extract the Source_Table and Subsource if you can infer them from the text (e.g. 'Provider Specialty' -> Provider, Specialty Type). Do not abandon the extraction just because the BDID is missing."
+    ],
+    "fields": [
+      {
+        "name": "Determinant",
+        "column": "Determinant ID",
+        "description": "CRITICAL: You MUST extract this as a JSON ARRAY of strings (e.g. [\"ID1\", \"ID2\"]) if there are multiple target BDIDs. DO NOT extract a single string if there are multiple.",
+        "aliases": [
+          "BDID",
+          "Determinant ID"
+        ]
+      },
+      {
+        "name": "Group",
+        "column": "Group",
+        "description": "The Group ID or name to add the codes to. Must be strictly a numbered UI element (e.g., 'Group 1', 'Group 2'). Do NOT extract clinical categories like 'CPTs', 'HCPCS', or 'Codes'."
+      },
+      {
+        "name": "Source_Table",
+        "column": "Source Table",
+        "description": "The type of data being added (e.g., Codes, Provider, Benefit_Grids). MUST obey the Dependent Dropdown rule."
+      },
+      {
+        "name": "Subsource",
+        "column": "Subsource",
+        "description": "The specific field within the Source Table (e.g., CPT, HCPCS, Specialty Type). MUST obey the Dependent Dropdown rule.",
+        "aliases": [
+          "_sheet_SubSource",
+          "Subsource"
+        ]
+      },
+      {
+        "name": "Values",
+        "column": "Values",
+        "description": "The literal codes (CPT/HCPCS) or specialties being added.",
+        "aliases": [
+          "SpecialtyName",
+          "SpecialtyID",
+          "ProviderDetailID",
+          "TaxonomyCode",
+          "Degree"
+        ]
+      }
+    ]
+  },
+  "ADD_CONTRACT": {
+    "schema_object": "Contract",
+    "description": "Extract parameters required to create a brand-new Contract record.",
+    "prompt_instructions": [
+      "ADD_CONTRACT is exclusively for the creation of a brand-new Contract record.",
+      "Do not use this for Exception of Contract (EOC) edits.",
+      "Only extract the Contract_ID if explicitly stated.",
+      "STRICT SCHEMA ENFORCEMENT: You MUST ONLY extract the exact keys listed in TARGET FIELDS TO EXTRACT. Do NOT add keys from other tasks (e.g. do not add Auth_Required or Network if they are not listed)."
+    ],
+    "fields": [
+      {
+        "name": "Contract_ID",
+        "column": "Contract Name",
+        "description": "The unique ID for the brand-new Contract."
+      }
+    ],
+    "guardrails": [
+      "INFERENCE BAN: Do NOT infer unrelated field values that have no textual basis in the ticket. For example: if the ticket says nothing about referrals, do NOT set Is_Ref_Required. However, semantic mapping IS allowed \u2014 e.g. 'remove authorization' \u2192 Auth_Required=No, 'PAR only' \u2192 Network=PAR."
+    ]
+  }
+}
