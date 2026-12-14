@@ -280,6 +280,9 @@ def save_files(doc):
                 walk(v)
         elif isinstance(o, str) and len(o) < 1024 and o.lower().endswith(
                 (".xlsx", ".xls", ".csv", ".docx", ".pdf", ".json")) and os.path.isfile(o):
+            # skip the ticket's own input attachments; only keep what the block produced
+            if "/attachments/" in o.replace("\\", "/").lower():
+                return
             if o not in found:
                 found.append(o)
 
