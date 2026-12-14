@@ -1,0 +1,11 @@
+openpyxl==3.1.5
+pandas
+numpy
+requests==2.32.3
+httpx==0.27.0
+pydantic==2.9.2
+python-dotenv==1.0.1
+python-docx
+PyMuPDF
+rank_bm25
+scikit-learn
