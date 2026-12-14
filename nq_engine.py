@@ -34,6 +34,7 @@ import types
 import zipfile
 
 import nqube
+import att_hydrate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLOCK_DIR = HERE      # set by run()
@@ -115,6 +116,7 @@ def read_inputs():
     state = dict(state)
     for k in ("preview", "truncated", "text"):
         state.pop(k, None)
+    att_hydrate.hydrate(state, log)          # attachments arrive as links; fetch them now
     return state, reply
 
 
@@ -280,9 +282,6 @@ def save_files(doc):
                 walk(v)
         elif isinstance(o, str) and len(o) < 1024 and o.lower().endswith(
                 (".xlsx", ".xls", ".csv", ".docx", ".pdf", ".json")) and os.path.isfile(o):
-            # skip the ticket's own input attachments; only keep what the block produced
-            if "/attachments/" in o.replace("\\", "/").lower():
-                return
             if o not in found:
                 found.append(o)
 
@@ -315,6 +314,7 @@ def main():
                "needs_review": "no", "llm_round": (job.get("llm_loop") or {}).get("round")}
     elif Captured.output is not None:
         job = Captured.output
+        att_hydrate.strip(job)               # do not re-save the input attachments as artifacts
         files = save_files(job)
         fs = str(job.get("final_status") or job.get("overall_status") or "").upper().replace("-", "_")
         review = (fs.startswith("NEEDS") or bool(job.get("human_in_loop_required"))
@@ -328,7 +328,11 @@ def main():
 
     out["dry_run"] = "yes" if DRY_RUN else "no"
     out.update({k: v for k, v in job.items() if k not in out})
-    nqube.output(json.loads(json.dumps(out, default=str)))
+    out = json.loads(json.dumps(out, default=str))
+    dropped = att_hydrate.strip(out)         # keep the stored result small
+    if dropped:
+        log(f"{LABEL}: attachment bodies dropped from the result: {dropped}")
+    nqube.output(out)
 
 
 def run(block_dir_name, label):
