@@ -264,6 +264,13 @@ def batch_job(job):
     job["system"] = ("You answer batches of benefit-configuration requests. "
                      "Follow 'prompts' and 'guardrails'. Reply with only JSON.")
     job["llm_batch_size"] = n
+    # The LLM block's prompt can simply be {{prompt}}: the instruction travels with the job.
+    job["prompt"] = (
+        'The input is a JSON job from a benefits-configuration pipeline. Follow its "system" '
+        'field as your instructions, obey its "guardrails" field, and answer its "prompts" '
+        'field. Return ONE JSON object only, no prose and no markdown: an object with an '
+        f'"answers" list of {n} items, one per request, in order (null for any you cannot answer).'
+    )
     return job
 
 
